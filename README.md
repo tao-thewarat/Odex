@@ -1,25 +1,23 @@
 # Odex
 
-Odex is a CLI for Odoo addon development, focused on common daily tasks such as scanning addons, updating modules, and shortening repetitive Odoo commands into something easier to use.
+Odex is a TypeScript CLI for Odoo development workflows. The current version focuses on one practical job first: updating Odoo modules inside a Docker container with a shorter, repeatable command.
 
-The project is intentionally starting small with practical commands first, then expanding later into Docker helpers, logs, validation, and other development workflows.
+The idea is to start with something useful every day, then grow into a broader Odoo developer tool over time.
 
 ## Goals
 
-- Build a CLI for Odoo development tasks used every day
-- Reduce the time spent typing long and repetitive Odoo commands
-- Scan addons from `__manifest__.py`
-- Support clear, flag-based module updates
-- Provide a solid foundation for a broader Odoo developer helper tool
+- Shorten repetitive Odoo update commands
+- Standardize common update flags for local development
+- Make Docker-based Odoo updates easier to run and repeat
+- Keep the CLI scriptable and friendly to future expansion
 
-## Initial Scope
+## Current Scope
 
-The first version of Odex focuses on two core commands:
+Right now Odex ships with a single command:
 
-1. `scan`
-2. `update`
+1. `update`
 
-These two commands provide immediate day-to-day value and help validate the direction of the project as quickly as possible.
+This keeps the project small while solving a real pain point first.
 
 ## Why Odex
 
@@ -31,20 +29,21 @@ These two commands provide immediate day-to-day value and help validate the dire
 
 ## Tech Stack
 
-Odex is designed to start with a simple TypeScript stack using libraries that fit a small-to-medium CLI:
+Odex uses a small TypeScript stack that fits a lightweight CLI:
 
 - `commander` for commands and options
-- `execa` for running external commands
-- `fast-glob` for scanning `__manifest__.py`
+- `execa` for running Docker commands
 - `zod` for validating input and options
 - `tsx` for running TypeScript during development without rebuilding every time
+- `esbuild` for bundling the CLI
+- `javascript-obfuscator` for producing a harder-to-read build output
 
 ## Why Commander
 
 For the first version, `commander` is a better fit than a larger framework like `oclif` because:
 
 - The main need is parsing arguments and flags
-- The tool primarily builds and runs Odoo commands
+- The tool primarily builds and runs Dockerized Odoo commands
 - The current scope is still small
 - It is faster to start with and easier to maintain
 
@@ -58,139 +57,104 @@ Odex should prefer explicit flag-based commands instead of starting with interac
 - Easy to reuse in shell scripts
 - Easy to integrate into CI/CD workflows
 
-Example command style:
+Current command style:
 
 ```bash
 odex update sale_management --db dev
-odex update sale_management,stock --db dev --config ./odoo.conf
-odex update all --db dev --addons-path ./addons,./custom-addons
-odex scan --root ./addons --root ./custom-addons
+odex update sale_management,stock --db dev
+odex update sale_management --db dev --container odoo-web
+odex update sale_management --db dev --dry-run
 ```
 
-## Planned Commands
+## Installation
 
-Commands that fit Odex well over time:
+```bash
+yarn install
+yarn build
+yarn link
+```
 
-- `create module`
-- `upgrade module`
-- `scan addons`
-- `find xpath`
-- `tail logs`
-- `docker exec`
-- `validate config`
+If you use fish shell, make sure Yarn's global bin directory is on your `PATH`:
 
-In short:
+```fish
+fish_add_path $HOME/.yarn/bin
+source ~/.config/fish/config.fish
+```
 
-> Odex is an Odoo developer CLI that brings common development helpers into one tool.
+Then you can run:
 
-## Roadmap
+```bash
+odex --help
+```
 
-### Phase 1
+## Available Command
 
-- `scan`
-- `update`
+### `update`
 
-### Phase 2
+Updates one or more Odoo modules inside a Docker container by running `odoo -d <db> -u <modules>`.
 
-- `update changed`
-- `update all`
-- `list`
-- `validate`
+Default behavior:
 
-### Phase 3
+- Runs through `docker exec -it`
+- Uses container name `odoo` if `--container` is not provided
+- Includes `--stop-after-init` by default
+- Includes `--no-http` by default
+- Supports comma-separated module names
+- Supports `--dry-run` to preview the generated command
 
-- `docker update`
-- `logs`
-- `xpath helper`
-- `config preset`
-- `project scaffold`
+Examples:
 
-## Expected Project Structure
+```bash
+odex update sale_management --db dev
+odex update sale_management,stock --db dev
+odex update sale_management --db dev --container odoo-web
+odex update sale_management --db dev --dry-run
+odex update sale_management --db dev --no-stop-after-init
+```
+
+Generated command example:
+
+```bash
+docker exec -it odoo odoo -d dev -u sale_management --stop-after-init --no-http
+```
+
+## Development
+
+```bash
+yarn dev update sale_management --db dev --dry-run
+yarn typecheck
+yarn build
+```
+
+Build outputs:
+
+- `dist/odex.js` main runnable CLI build
+- `dist/odex.obf.js` obfuscated build output
+
+## Project Structure
 
 ```text
 src/
-  index.ts
+  main.ts
   commands/
-    scan.ts
     update.ts
   lib/
-    find-addons.ts
     run-odoo.ts
 ```
 
 File responsibilities:
 
-- `src/index.ts` CLI entry point and command registration
-- `src/commands/scan.ts` addon scanning command
-- `src/commands/update.ts` addon update command
-- `src/lib/find-addons.ts` logic for finding `__manifest__.py`
-- `src/lib/run-odoo.ts` logic for building and running Odoo commands
+- `src/main.ts` CLI entry point and command registration
+- `src/commands/update.ts` update command definition and option parsing
+- `src/lib/run-odoo.ts` Docker command building and execution logic
 
-## Version 1 Behavior
+## Roadmap
 
-### `scan`
+Near-term ideas:
 
-Expected behavior:
-
-- Accept multiple root paths
-- Scan for `__manifest__.py`
-- Print the list of discovered addons
-
-Example:
-
-```bash
-odex scan --root ./addons --root ./custom-addons
-```
-
-### `update`
-
-Expected behavior:
-
-- Accept one or multiple module names
-- Accept a database name
-- Accept a config path
-- Accept addons paths
-- Run Odoo with `-u`
-- Use `--stop-after-init` so the process exits after the update
-- Support `--dry-run` to preview the command before executing it
-
-Example:
-
-```bash
-odex update sale_management --db dev_db --dry-run
-odex update sale_management,stock --db dev_db --config ./odoo.conf
-```
-
-## Starter Plan
-
-The starter project should include at least:
-
-- `package.json`
-- `tsconfig.json`
-- `src/index.ts`
-- `src/commands/scan.ts`
-- `src/commands/update.ts`
-
-Starter principles:
-
-- Use `Commander` for command handling
-- Use `fast-glob` for addon discovery
-- Use `execa` for running Odoo
-- Use `zod` for input validation
-- Use `tsx` during development
-
-## Example Usage
-
-```bash
-odex scan --root ./addons --root ./custom-addons
-odex update sale_management --db dev_db --dry-run
-odex update sale_management,stock --db dev_db --config ./odoo.conf
-```
-
-## Future Ideas
-
-Once the core commands are stable, Odex can expand into:
-
+- `scan`
+- `update changed`
+- `update all`
 - `odex docker-update <module> -d <db> -s <service>`
 - `odex update changed`
 - `odex logs grep RPC_ERROR`
@@ -200,4 +164,4 @@ Once the core commands are stable, Odex can expand into:
 
 ## Summary
 
-Odex is a TypeScript CLI for Odoo development, starting with practical commands like `scan` and `update`. It uses a simple `Commander + execa` foundation to get real value quickly, while leaving room to grow into a broader Odoo developer workflow tool over time.
+Odex is a TypeScript CLI for Odoo development, currently centered on a Docker-based `update` command. It keeps the first version small and practical, while leaving room to expand into a fuller Odoo developer workflow tool later.

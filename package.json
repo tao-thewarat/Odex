@@ -1,0 +1,56 @@
+{
+  "name": "@tao-thewarat/odex",
+  "version": "0.1.0",
+  "description": "A TypeScript CLI for Odoo addon update workflows.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "odex": "dist/odex.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "start": "node dist/odex.js",
+    "typecheck": "tsc --noEmit",
+    "build:js": "esbuild src/main.ts --bundle --platform=node --format=cjs --outfile=dist/odex.js --minify",
+    "build:obfuscate": "javascript-obfuscator dist/odex.js --output dist/odex.obf.js --compact true --control-flow-flattening true --string-array true --string-array-encoding base64",
+    "clean": "rm -rf dist",
+    "build": "yarn clean && yarn build:js && yarn build:obfuscate",
+    "prepublishOnly": "yarn build"
+  },
+  "keywords": [
+    "odoo",
+    "cli",
+    "typescript",
+    "addons",
+    "docker"
+  ],
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "dependencies": {
+    "commander": "^13.1.0",
+    "esbuild": "^0.28.0",
+    "execa": "^9.5.2",
+    "fast-glob": "^3.3.3",
+    "javascript-obfuscator": "^5.4.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  },
+  "main": "dist/odex.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tao-thewarat/Odex.git"
+  },
+  "author": "thewarat <thewarat@imotif.io>",
+  "packageManager": "yarn@1.22.22"
+}
